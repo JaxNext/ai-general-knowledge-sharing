@@ -12,7 +12,7 @@
 
 | 效果 | 官方支持情况 | 推荐实现 | 依赖 | 实测结论 |
 | --- | --- | --- | --- | --- |
-| 3D 空间穿越（单次翻页） | 无内置 3D 过渡，但**自定义过渡**是官方能力 | 纯 CSS 自定义过渡 `zoom-through` | 无 | ✅ 生效，`matrix3d` + `translateZ` 实测 |
+| 3D 空间穿越（单次翻页） | 无内置 3D 过渡，但**自定义过渡**是官方能力 | 纯 CSS 自定义过渡 `zoom-through`（穿过字母 g 的圆圈） | 无 | ✅ 生效，冻结在 42% 处的画面即 impress `#/big` 观感 |
 | impress 式多机位漫游 | 无官方/社区专用 addon | JS 编排镜头（GSAP 时间线） | `slidev-addon-gsap`（第三方，GPL-3.0） | ✅ 生效，点击切换机位实测 |
 | 共享元素 Morph | **原生内置** `transition: view-transition` | 原生 View Transitions API | 无 | ✅ 生效，`startViewTransition` + 命名动画实测 |
 | 跨页 Morph（兜底方案） | 无内置，社区插件可用 | `data-morph` 跨页 magic move | `slidev-addon-gsap`（GPL-3.0） | ✅ 生效，Flip 补间 64 帧实测 |
@@ -36,20 +36,30 @@
 
 原文档把两种不同的东西合在一起说，验证时也分开看：
 
-1. **单次翻页的穿越感**：下一页从 Z 轴深处放大飞入，当前页迎面掠过。
+1. **单次翻页的穿越感**：impress.js `#/big` 里那一下——旧页旋转、放大、淡出，镜头从字母 g 的圆圈穿过去，新页从零在中心展开。
 2. **impress.js 的多机位漫游**：多个元素散布在三维空间，镜头逐个飞过去（`#/step` 语义）。
 
 ### 1.1 单次翻页穿越 —— 原生可做，纯 CSS
 
 - Slidev 没有内置 `zoom-*` 过渡（内置只有 `fade`、`fade-out`、`slide-left/right/up/down`、`view-transition`，见 `transitions.css`）。
-- 但**自定义过渡是官方支持的一等能力**：`transition: my-transition` 会直接映射成 Vue `<Transition>` 的类名约定（`my-transition-enter-active` / `-enter-from` / `-leave-active` / `-leave-to`），CSS 想写什么写什么，包括 3D 变换。文档原文见 [Animation → Custom Transitions](https://sli.dev/guide/animations)。
-- 实现位置：[styles/index.css](../styles/index.css) 的 `.zoom-through-*`，声明只有 `transition` 字段 `transition: zoom-through`。
-- 实测证据（翻页后 260ms 采样计算样式）：
-  - 旧页：`matrix3d(..., 557.1, 0.71)`（`translateZ` 为正 = 飞向镜头）
-  - 新页：`matrix3d(..., -571.4, 1.18)`（`translateZ` 为负 = 从远处驶入）
-  - 两页 opacity 分别 0.56 / 0.44，说明是在同一帧里交叉进行，不是先后淡出。
+- 但**自定义过渡是官方支持的一等能力**：`transition: my-transition` 会直接映射成 Vue `<Transition>` 的类名约定（`my-transition-enter-active` / `-enter-from` / `-leave-active` / `-leave-to`），CSS 想写什么写什么。文档原文见 [Animation → Custom Transitions](https://sli.dev/guide/animations)。
+- 最终实现仿的是 impress.js `#/big` 那一步，而不是抽象的"3D 飞行"：
+  - 旧页绕**字母 g 的圆圈**放大到 8 倍、同时旋转 18°、淡出 → 观感上是镜头从那个圆圈穿过去；
+  - 新页以画面中心为原点从 `scale(0.02)` 展开到 1，并在 280ms 后开始淡入；
+  - 淡出用 `ease-in`（先慢后快），保证画面放大到足够大之前还看得见 —— 若和缩放共用同一条缓动，画面会没放大就淡没了，穿越感全无。
+- 实现位置：[styles/index.css](../styles/index.css) 的 `.zoom-through-*`，声明只有 `transition: zoom-through`；需要"穿圆圈"的页面再加 `class: zoom-through-g`。
+- 实测证据（用 12s 超长时长把过渡冻结在 42% 处采样）：
+  - 旧页：`opacity 0.83` + `matrix(2.98, 0.27, -0.27, 2.98)`（缩放 3 倍、已旋转）→ 画面是一整屏放大的 "g" 和它的圆圈；
+  - 新页：`opacity 0.48` + `matrix(0.29, -0.05, ...)`（从零长到 0.29）→ 内容在圆圈正中展开。
+  - 两者同一帧共存，说明是交叉进行，不是先淡出再淡入。
+  - 反向（4 → 3）实测：旧页 `origin 490px 276px` 中心放大飞出，新页 `origin 617.4px 287.04px`（就是 g 的圆圈，63% / 52% of 980×552 画布）从那里长出来 —— 回来时镜头像从圆圈里退出去。
 
-一个实现细节值得记下来：透视用的是 `transform: perspective(1200px) ...` 写法，而不是给 `#slideshow` 加 `perspective`。后者也能工作，但会全局影响所有 deck 的所有过渡；前者只影响显式使用 `zoom-through` 的页面。
+这一节有两个必须记下来的坑，都是实际跑出来才发现的：
+
+1. **`transform-origin` 必须显式覆写，而且选择器要压过 scoped 样式。** `SlideWrapper.vue` 里 `.slidev-page` 是 `transform-origin: top left`，并且带 `data-v` 属性（优先级高于单个 class）。第一版只写了 `.zoom-through-leave-to { transform: scale(8) }`，结果整页以左上角为原点放大，内容被甩到右下角 —— 就是你说的"1A 飞向右下角"。修法：用 `#slideshow .zoom-through-leave-active { transform-origin: ... }`。
+2. **frontmatter 的 `class:` 不在 `.slidev-page` 上，而在它的子元素上。** 所以想按页覆写原点，得用 `:has()` 从子元素反选父级：`#slideshow .zoom-through-leave-active:has(> .zoom-through-g)`。
+
+原文档里"用 `perspective` + `translateZ` 模拟空间穿越"的思路也能出效果（第一版就是这么做的，实测 `translateZ` ±570px），但它更像"页面从远处驶来 / 擦身而过"，不像 impress 的"穿过某个圆孔"。真正的"穿过"靠的是**缩放原点放在那个圆孔上**，跟 `translateZ` 关系不大。
 
 ### 1.2 impress 式多机位漫游 —— 没有现成 addon，要 JS
 
@@ -161,7 +171,7 @@ pnpm exec slidev animation-lab.md --port 3041
 
 | 页 | 看什么 | 对应结论 |
 | --- | --- | --- |
-| 3 → 4 | 按 → / ←，3D 穿越是否顺 | 1.1 纯 CSS |
+| 3 → 4 | 按 → / ←，看镜头是否从字母 g 的圆圈穿过去、新页从零展开 | 1.1 纯 CSS |
 | 5 | 连点 3 次，镜头在 3 个机位间飞行 | 1.2 GSAP 时间线 |
 | 7 → 8 | 小卡片飞变成大卡片 | 2.1 原生 view-transition |
 | 9 → 10 | 小火箭长成大火箭 | 2.2 GSAP data-morph |

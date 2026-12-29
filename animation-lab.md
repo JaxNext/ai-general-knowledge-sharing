@@ -36,40 +36,44 @@ impress.js 风格：镜头在三维空间里飞行，页面像实体一样迎面
 -->
 
 ---
-layout: center
+layout: none
 transition: zoom-through
+class: zoom-through-g
 ---
 
-# 1A · 纯 CSS 摄像机穿越
-
-<div class="mt-4 text-[110px] font-black leading-none tracking-tighter opacity-90">
-impress
+<div class="absolute inset-0 grid place-items-center bg-white text-black">
+  <div class="font-black leading-[0.78] tracking-tighter whitespace-nowrap" style="font-size: 26vw">big</div>
 </div>
 
-<div class="mt-8 opacity-60">按 → 翻页：旧页面飞向镜头，新页面从远处驶入</div>
+<div class="absolute bottom-6 left-8 text-xs text-black/40">
+1A · 纯 CSS，按 → 让镜头穿过 g 的圆圈
+</div>
 
 <!--
-实现只有一段 CSS（styles/index.css 里的 .zoom-through-*），
-外加 frontmatter 的 transition: zoom-through。
-没有任何 JS、没有插件。
-重点观察：是否有“从字母中间穿过去”的纵深感。
+复刻 impress.js #/big：旧页绕字母 g 的圆圈放大、旋转、淡出，
+镜头从这个圆圈"穿过去"，下一页从零在中心展开。
+实现只有一段 CSS（styles/index.css 里的 .zoom-through-*）+ frontmatter，没有 JS、没有插件。
 -->
 
 ---
-layout: center
+layout: none
 transition: zoom-through
 ---
 
-# 1B · 落点页
-
-<div class="mt-4 text-[110px] font-black leading-none tracking-tighter opacity-90">
-slidev
+<div class="absolute inset-0 grid place-items-center bg-white text-black">
+  <div class="text-center">
+    <div class="font-black tracking-tighter" style="font-size: 13vw">slidev</div>
+    <div class="mt-6 text-sm text-black/40">1B · 从零（scale 0）在中心展开</div>
+  </div>
 </div>
 
-<div class="mt-8 opacity-60">按 ← 反向再走一遍，检查反向是否也顺</div>
+<div class="absolute bottom-6 left-8 text-xs text-black/40">
+按 ← 反向再走一遍，检查反向是否也顺
+</div>
 
 <!--
-反向时用的是目标页（本页）的 transition，所以两页都写了 zoom-through。
+反向时用的是目标页（1A）的 transition，所以两页都写了 zoom-through。
+反向时 1B 以画面中心为原点放大飞出，1A 从零展开。
 -->
 
 ---
